@@ -25,6 +25,23 @@
   directive. The live tests skip without `SENECA_OPENSEARCH_TEST_NODE`.
   They ran against a local OpenSearch 3.10 node with the k-NN plugin,
   not against AWS OpenSearch Serverless.
+* Tests run on the Node.js test runner (`node:test`) with
+  `node:assert/strict` instead of jest 29. They stay in TypeScript:
+  `npm test` compiles them with `src/` into `dist-test/` (`tsc -p test`,
+  ignored by git) and runs them with a coverage report of `src/`, with no
+  threshold. The 4 tests are the same, and keep their timeouts. The
+  plugin makes its OpenSearch client when it starts, and the client
+  refuses the default node placeholder (`NODE-URL`) with `Invalid URL`.
+  Under jest that error came from outside the test sandbox, so it was not
+  an `instanceof Error` there, and Seneca loaded the plugin without a
+  client. On Node.js it stops the process. So the tests that do not
+  reach OpenSearch give the plugin a node URL
+  (`SENECA_OPENSEARCH_TEST_NODE`, or `http://127.0.0.1:9200`), and
+  `load-plugin` checks that the client is made. The check that a list
+  with no query is empty was a jest `expect` with no matcher, and now
+  asserts. jest, `@types/jest`, esbuild, esbuild-jest, `jest.config.js`
+  and the `test-watch` script are removed. The repository has an
+  `.nvmrc` that selects Node.js 24.
 
 ## 0.0.4
 
