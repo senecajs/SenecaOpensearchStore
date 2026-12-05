@@ -120,11 +120,18 @@ The [Senecajs org][] encourages open participation. If you feel you can help in 
 documentation, examples, extra testing, or new features please get in touch.
 
 ## Test
-To run tests, simply use npm:
+The tests run on the Node.js test runner (`node:test`) with
+`node:assert/strict`, on Node.js 24 or later (`.nvmrc` selects 24):
 
 ```sh
-npm run test
+npm install
+npm test
 ```
+
+The tests are TypeScript. `npm test` compiles them with `src/` into
+`dist-test/` with `tsc -p test`, runs them and prints a coverage report
+of `src/`. Run the tests whose names match a pattern with
+`TEST_PATTERN='resolveIndex' npm run test-some`.
 
 The `insert-remove` and `vector-cat` tests need an OpenSearch node and
 skip unless `SENECA_OPENSEARCH_TEST_NODE` is set. For AWS OpenSearch

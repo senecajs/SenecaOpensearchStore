@@ -4,7 +4,11 @@ require('dotenv').config({ path: '.env.local' })
 // console.log(process.env) // remove this
 
 
+import { describe, test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+
 import Seneca from 'seneca'
+import type {} from '@seneca/entity'
 // import SenecaMsgTest from 'seneca-msg-test'
 // import { Maintain } from '@seneca/maintain'
 
@@ -38,6 +42,15 @@ const testLive = OPENSEARCH_NODE ? test : test.skip
 // signature, but the signer needs credentials, so for a local node the tests set dummy AWS
 // credentials when none are in the environment.
 const OPENSEARCH_WAIT = Number(process.env.SENECA_OPENSEARCH_TEST_WAIT) || 2222
+
+// The plugin makes its client when it starts, and the client needs a valid
+// node URL (the default option is the placeholder 'NODE-URL', which it
+// refuses with Invalid URL), but it connects only on a request. So the
+// tests that do not reach OpenSearch use this URL when
+// SENECA_OPENSEARCH_TEST_NODE is not set. (Under jest the Invalid URL error
+// came from outside the test sandbox, was not an instanceof Error there,
+// and Seneca loaded the plugin without a client.)
+const NODE_URL = OPENSEARCH_NODE || 'http://127.0.0.1:9200'
 const LIVE_TIMEOUT = 22222 + 2 * OPENSEARCH_WAIT
 
 const OPENSEARCH_LOCAL =
@@ -59,7 +72,7 @@ let createdIndex = false
 
 
 describe('OpensearchStore', () => {
-  beforeAll(async () => {
+  before(async () => {
     if (!OPENSEARCH_NODE) return
     const client = makeClient()
     const exists = await client.indices.exists({ index: testIndex })
@@ -67,63 +80,62 @@ describe('OpensearchStore', () => {
       await client.indices.create({ index: testIndex, body: index_test01 })
       createdIndex = true
     }
-  }, 22222)
+  }, { timeout: 22222 })
 
-  afterAll(async () => {
+  after(async () => {
     if (createdIndex && !OPENSEARCH_INDEX) {
       await makeClient().indices.delete({ index: testIndex })
     }
-  }, 22222)
+  }, { timeout: 22222 })
 
 
   test('load-plugin', async () => {
-    expect(OpensearchStore).toBeDefined()
-    expect(OpensearchStoreDoc).toBeDefined()
+    assert.notEqual(OpensearchStore, undefined)
+    assert.notEqual(OpensearchStoreDoc, undefined)
 
     const seneca = Seneca({ legacy: false })
       .test()
       .use('@seneca/entity')
-      .use(OpensearchStore)
+      .use(OpensearchStore, { opensearch: { node: NODE_URL } })
     await seneca.ready()
 
-    expect(seneca.export('OpensearchStore/native')).toBeDefined()
+    assert.notEqual(seneca.export('OpensearchStore/native'), undefined)
+    assert.notEqual(seneca.export('OpensearchStore/native')().client, undefined)
   })
 
 
-  test('utils.resolveIndex', () => {
-    const utils = OpensearchStore['utils']
+  test('utils.resolveIndex', { timeout: 22222 }, () => {
+    const utils = (OpensearchStore as any).utils
     const resolveIndex = utils.resolveIndex
     const seneca = makeSeneca()
     const ent0 = seneca.make('foo')
     const ent1 = seneca.make('foo/bar')
 
-    expect(resolveIndex({ ent: ent0 }, { index: {} })).toEqual('foo')
-    expect(resolveIndex({ ent: ent0 }, { index: { exact: 'qaz' } })).toEqual('qaz')
+    assert.equal(resolveIndex({ ent: ent0 }, { index: {} }), 'foo')
+    assert.equal(resolveIndex({ ent: ent0 }, { index: { exact: 'qaz' } }), 'qaz')
 
-    expect(resolveIndex({ ent: ent1 }, { index: {} })).toEqual('foo_bar')
-    expect(resolveIndex({ ent: ent1 }, { index: { prefix: 'p0', suffix: 's0' } })).toEqual('p0_foo_bar_s0')
-    expect(resolveIndex({ ent: ent1 }, {
+    assert.equal(resolveIndex({ ent: ent1 }, { index: {} }), 'foo_bar')
+    assert.equal(resolveIndex({ ent: ent1 }, { index: { prefix: 'p0', suffix: 's0' } }), 'p0_foo_bar_s0')
+    assert.equal(resolveIndex({ ent: ent1 }, {
       index: { map: { '-/foo/bar': 'FOOBAR' }, prefix: 'p0', suffix: 's0' }
-    }))
-      .toEqual('FOOBAR')
+    }), 'FOOBAR')
 
     // An index$ directive names the index, whatever the options say.
     const exact = { index: { exact: 'qaz' } }
-    expect(resolveIndex({ ent: ent1, index$: 'i0' }, exact)).toEqual('i0')
-    expect(resolveIndex({ ent: ent1, q: { index$: 'i1' } }, exact)).toEqual('i1')
-    expect(resolveIndex({ ent: ent1, q: { directive$: { index$: 'i2' } } }, exact))
-      .toEqual('i2')
-  }, 22222)
+    assert.equal(resolveIndex({ ent: ent1, index$: 'i0' }, exact), 'i0')
+    assert.equal(resolveIndex({ ent: ent1, q: { index$: 'i1' } }, exact), 'i1')
+    assert.equal(resolveIndex({ ent: ent1, q: { directive$: { index$: 'i2' } } }, exact), 'i2')
+  })
 
 
-  testLive('insert-remove', async () => {
+  testLive('insert-remove', { timeout: LIVE_TIMEOUT }, async () => {
     const seneca = await makeSeneca()
     await seneca.ready()
 
 
     // no query params means no results
     const list0 = await seneca.entity('foo/chunk').list$()
-    expect(0 === list0.length)
+    assert.equal(list0.length, 0)
 
     const list1 = await seneca.entity('foo/chunk').list$({ test: 'insert-remove' })
     // console.log(list1)
@@ -140,7 +152,7 @@ describe('OpensearchStore', () => {
           directive$: { vector$: true },
         })
         .save$()
-      expect(ent0).toMatchObject({ test: 'insert-remove' })
+      assert.partialDeepStrictEqual(ent0, { test: 'insert-remove' })
       await new Promise((r) => setTimeout(r, OPENSEARCH_WAIT))
     }
     else {
@@ -153,11 +165,11 @@ describe('OpensearchStore', () => {
 
     const list2 = await seneca.entity('foo/chunk').list$({ test: 'insert-remove' })
     // console.log(list2)
-    expect(list2.filter((n: any) => n.id === ent0.id)).toEqual([])
-  }, LIVE_TIMEOUT)
+    assert.deepEqual(list2.filter((n: any) => n.id === ent0.id), [])
+  })
 
 
-  testLive('vector-cat', async () => {
+  testLive('vector-cat', { timeout: LIVE_TIMEOUT }, async () => {
     const seneca = await makeSeneca()
     await seneca.ready()
 
@@ -214,7 +226,7 @@ describe('OpensearchStore', () => {
       vector: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
     })
     // console.log('list2', list2.map((n: any) => ({ ...n })))
-    expect(1 < list2.length).toEqual(true)
+    assert.equal(1 < list2.length, true)
 
     const list3 = await seneca.entity('foo/chunk').list$({
       directive$: { vector$: { k: 2 } },
@@ -222,9 +234,9 @@ describe('OpensearchStore', () => {
       code: 'code0'
     })
     // console.log('list3', list3.map((n: any) => ({ ...n })))
-    expect(list3.length).toEqual(1)
+    assert.equal(list3.length, 1)
 
-  }, LIVE_TIMEOUT)
+  })
 
 
 
@@ -243,7 +255,7 @@ function makeSeneca() {
         exact: testIndex,
       },
       opensearch: {
-        node: OPENSEARCH_NODE,
+        node: NODE_URL,
       }
     })
 }
