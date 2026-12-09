@@ -172,8 +172,8 @@ Licensed under [MIT][].
 [ActiveRecord-style data storage API]:http://senecajs.org/tutorials/understanding-data-entities.html
 [david-badge]: https://david-dm.org/senecajs/SenecaOpensearchStore.svg
 [david-url]: https://david-dm.org/senecajs/SenecaOpensearchStore
-[Coveralls]: https://coveralls.io/github/senecajs/SenecaOpensearchStore?branch=master
-[BadgeCoveralls]: https://coveralls.io/repos/github/senecajs/SenecaOpensearchStore/badge.svg?branch=master
+[Coveralls]: https://coveralls.io/github/senecajs/SenecaOpensearchStore?branch=main
+[BadgeCoveralls]: https://coveralls.io/repos/github/senecajs/SenecaOpensearchStore/badge.svg?branch=main
 [seneca-basic-url]: https://github.com/senecajs/seneca-basic
 [seneca-entity-url]: https://github.com/senecajs/seneca-entity
-[OpensearchStore-tests]: https://github.com/senecajs/SenecaOpensearchStore/tree/master/test
+[OpensearchStore-tests]: https://github.com/senecajs/SenecaOpensearchStore/tree/main/test
